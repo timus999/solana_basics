@@ -1,0 +1,287 @@
+Transaction and Instructions
+
+On Solana, users send transactions to interact with the network. Transactions contain one or more instructions that specify operations to process.
+The execution logic for instructions are stored on programs deployed to the Solana network, where each program defines its own set of instructions.
+
+
+Below are the key details about Solana transaction processing:
+
+- If a transaction includes multiple instructions, the instructions execute in the order added to the transaction.
+
+- Transaction are "atomiic", - all instructions must process successfully, or the entire transactions fails and no changes occur.
+
+
+A transaction is essentially a request to process one or more transaction. You can think of a transaction as an envelope containing forms.
+Each form is an instruction that tells the network what to do. Sending the transaction is like mailing the envelope to get the forms
+processed.
+
+
+**Key Points
+	- Solana transactions include instructions that invoke programs on the network.
+
+	- Transactions are atomic - if any instruction fails, the entire transaction fails and no changes occur.
+
+	- Instructions in a transaction execute in sequential order.
+
+	- The transaction size limit is 1232 bytes.
+
+	- Each instruction requires three pieces of information:
+
+	- The address of the program to invoke
+
+	- The accounts the instruction reads from or writes to
+
+	- Any extra data required by the instruction (e.g., function arguments)
+
+
+**Instructions
+
+	An instruction on Solana program can be thought of as a public function that can be called by anyone using the Solana Network.
+
+	You can think of a Solana Program as a web Server hosted on the Solana Network, where each instruction is like  a public API endpoint that users
+	can call to perform  specifi actions. Invoking instruction is similar to sending a POST request to an API endpoint, allowing users to execute the
+	program's business logic.
+
+	To call a program's instruction on Solana, you need to construct an Instruction with three pieces of information:
+
+		- Program ID: The address of the program with the business logic for the instruction being invoked.
+
+		- Accounts: The list of all accounts reads from or writes to.
+
+		- Instruction Data: A byte array specifying which instruction to invoke on the program and any arguments required by the instruction.
+
+		Instruction
+
+		pub struct Instruction {
+		    /// Pubkey of the program that executes this instruction.
+		    pub program_id: Pubkey,
+		    /// Metadata describing accounts that should be passed to the program.
+		    pub accounts: Vec<AccountMeta>,
+		    /// Opaque data passed to the program for its own interpretation.
+		    pub data: Vec<u8>,
+		}
+
+*AccountMeta
+
+	When creating an Instrucion, you must provide each required accoutn as an AccountMeta.
+	The AccountMeta specifies the following
+
+		
+		pubkey: The address of the account
+
+		is_signer: Whether the account must sign the transaction
+
+		is_writable: Whether the instruction modifies the account's data
+
+		
+		AccountMeta
+
+		pub struct AccountMeta {
+		    /// An account's public key.
+		    pub pubkey: Pubkey,
+		    /// True if an `Instruction` requires a `Transaction` signature matching `pubkey`.
+		    pub is_signer: bool,
+		    /// True if the account data or metadata may be mutated during program execution.
+		    pub is_writable: bool,
+		}
+
+		
+	By specifying up front which accounts an instruction reads or writes, transactions that don't modify the same accounts can execute in parallel.
+
+Example:
+
+	{
+	  "program_id": "11111111111111111111111111111111",
+	  "accounts": [
+	    {
+	      "pubkey": "Hhh6vrA6xUNwaNftJVAXSTzfHiRiAKFKLGmHdcRH6Pmo",
+	      "is_signer": true,
+	      "is_writable": true
+	    },
+	    {
+	      "pubkey": "6RYMY3mFLixELbfNCMA7zNtzgNfRyEZs5YYkZQb8aK4t",
+	      "is_signer": false,
+	      "is_writable": true
+	    }
+	  ],
+	  "data": [2, 0, 0, 0, 128, 150, 152, 0, 0, 0, 0, 0]
+	}
+
+	
+Transactions
+
+
+After you have created the instruction to invoke, the next step is to create a Transaction and add the instructions to the instruction.
+A Solana transaction is made up of:
+
+	1 - Signatures: An array of signatures from all accounts required as signers for the transaction in the transaction.
+ 					A signature is created by signing the transaction message with the Account's private key.
+
+	2 - Message: The transaction Message includes the list of instructions to be processed atomically.
+
+	Transaction
+
+		pub struct Transaction {
+		    #[wasm_bindgen(skip)]
+		    #[serde(with = "short_vec")]
+		    pub signatures: Vec<Signature>,
+
+		    #[wasm_bindgen(skip)]
+		    pub message: Message,
+		}
+
+The structure of a transaction message consists of:
+
+	Message Header: Specifies the number of signer and read-only accounts.
+
+	Account Addresses: An array of account addresses required by the instructions on the transaction.
+
+	Recent blockhash: Acts as a timestamp for the transaction.
+
+	Instruction: An array of instructions to be executed.
+
+
+	Message
+
+		pub struct Message {
+		    /// The message header, identifying signed and read-only `account_keys`.
+		    pub header: MessageHeader,
+
+		    /// All the account keys used by this transaction.
+		    #[serde(with = "short_vec")]
+		    pub account_keys: Vec<Pubkey>,
+
+		    /// The id of a recent ledger entry.
+		    pub recent_blockhash: Hash,
+
+		    /// Programs that will be executed in sequence and committed in
+		    /// one atomic transaction if all succeed.
+		    #[serde(with = "short_vec")]
+		    pub instructions: Vec<CompiledInstruction>,
+		}
+
+Transaction Size:
+
+	Solana transactions have a size limit of 1232 bytes. This limit comes from the IPv6 Maximum Transmission Uni(MTU) size of 1280 bytes, minus
+	48 bytes for network headers(40 bytes IPv6 + 8 bytes header).
+
+	A transaction's total size (signatures and message) must stay under this limit and includes:
+
+		- Signatures: 64 bytes each
+
+		- Message: Header (3 bytes), account keys( 32 bytes each), recent blockhash ( 32 bytes ), and instructions
+
+
+	Message Header:
+
+		The message header specifes the permissions for account in the transaction. It works in combination with the strictly ordered account addresses to
+		determine which accounts are signers and which are writable.
+
+		1 - The number of signatures required for all instructions on the transaction.
+
+		2 - The number of signed accounts that are read-only.
+
+		3 - The number of unsigned accounts that are read-only.
+
+
+		MessageHeader
+
+		pub struct MessageHeader {
+		    /// The number of signatures required for this message to be considered
+		    /// valid. The signers of those signatures must match the first
+		    /// `num_required_signatures` of [`Message::account_keys`].
+		    pub num_required_signatures: u8,
+
+		    /// The last `num_readonly_signed_accounts` of the signed keys are read-only
+		    /// accounts.
+		    pub num_readonly_signed_accounts: u8,
+
+		    /// The last `num_readonly_unsigned_accounts` of the unsigned keys are
+		    /// read-only accounts.
+		    pub num_readonly_unsigned_accounts: u8,
+		}
+
+	Array of Account Addresses
+
+		A transaction message contains a single list of all account addresses required by its instructions. The array starts with a compact-u16 number indicating
+		how many addresses it contains.
+
+		To save space, the transaction does not store permission for each account individually. Instead, it relies on a combination of the MessageHeader and a
+		strict ordering of the account addresses to determine permissions.
+
+		The addresses are always ordered in the following ways:
+
+		1 - Accounts that are writable and signers.
+		2 - Accounts that are read-only and signers.
+		3 - Accounts that are writable and not signers.
+		4 - Accounts that are read-only and not signers.
+
+
+	Recent BlockHash
+
+		Every transaction requires a recent blockhash that serves two purposes:
+
+		1 - Acts as a timestamp for when the transaction was created.
+		2 - Prevents duplication transactions
+
+		A blockhash expires after 150 blocks ( about 1 minute assuming 400ms block times), after which the transaction is considered expired and
+		cannot be processed.
+
+		You can use the getLatestBlockhash RPC method to get the current blockhash and last block height at which the blockhash will be valid.
+
+	Array of Instructions
+
+		A transaction message contains an array of instructions in the CompiledInstruction type. Instructions are converted to this type when
+		added to a transaction.
+
+		Like the account addresses array in the message, it starts with a compat-u16 length followed by the instruction data. Each instruction
+		contains:
+
+		1. Program ID index: An index that points to the program's address in the account addresses array. This specifies the program that
+		processes the instruction.
+
+		2. Account Indexes: An array of indexes that point to the account addresses required for this instruction.
+
+		3. Instruction Data: A byte array that specifies which instruction to invoke on the program and any additional data required by the instruction
+		(eg. function arguments).
+
+		CompiledInstruction
+
+		pub struct CompiledInstruction {
+		    /// Index into the transaction keys array indicating the program account that executes this instruction.
+		    pub program_id_index: u8,
+		    /// Ordered indices into the transaction keys array indicating which accounts to pass to the program.
+		    #[serde(with = "short_vec")]
+		    pub accounts: Vec<u8>,
+		    /// The program input data.
+		    #[serde(with = "short_vec")]
+		    pub data: Vec<u8>,
+		} 
+
+Example of transaction may look like:
+
+{
+  "signatures": [
+    "2fPXZtQGWWj6suxfc55FBQiexS8hEhNELqasSL5DRYa1RB1GChHz86Cyy8ukiVwA6qbq91P4cY1FuvTuYtmTHmJP"
+  ],
+  "message": {
+    "header": {
+      "num_required_signatures": 1,
+      "num_readonly_signed_accounts": 0,
+      "num_readonly_unsigned_accounts": 1
+    },
+    "account_keys": [
+      "9CpbtdXfUTgLMJL8DEAeEm8thERJPwDuruohjvUuzY7m",
+      "6jELNgS8Q35sF4QZCvwgyKGaKrbcm8P5QcNWUyAb5ekJ",
+      "11111111111111111111111111111111"
+    ],
+    "recent_blockhash": "3P7CVQ9nwXx4B37MvBzghzbcM9K9p5xo7ivDE8W78dCi",
+    "instructions": [
+      {
+        "program_id_index": 2,
+        "accounts": [0, 1],
+        "data": [2, 0, 0, 0, 128, 150, 152, 0, 0, 0, 0, 0]
+      }
+    ]
+  }
+}

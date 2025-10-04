@@ -1,0 +1,69 @@
+Cross Program Invocation (CPI)
+
+	A Cross Program Invocation (CPI) refers to when on program invoke the intructions of another program. This allow for the composability of Solana
+	programs.
+
+	You can think of instructions as API endpoints that a program exposes to the network and a CPI as one API internally invoking another API.
+
+
+**Key points
+
+	- Cross Program Invocations enable Solana program instructions to directly invoke instructions on another program.
+
+	- Signer privileges from a caller program extend to the calle program.
+
+	- When making a Cross Program Invocation, programs can sign on behalf of PDAs derived from their own program ID.
+
+	- The calle program can make further CPIs to other programs, up to a depth of 4.
+
+**What is a CPI?
+
+	A Cross Program Invocation (CPI) is when one program invokes the instruction of another program.
+
+	Writing a program instruction with a CPI follows the same pattern as building an instruction to add to a transaction. Under
+	the hood, each CPI instruction must specify:
+
+	Program address: Specifies the program to invoke
+
+	Accounts: Lists every account the instruction reads from or writes to, including other programs
+
+	Instruction Data: Specifies which instruction to invoke on the program, plus any data the instruction needs (function arguments)
+
+
+	When a program makes a Cross Program Invocation (CPI) to another program:
+
+	- The signer privileges from the initial transaction extend to the callee program ( ex. A->B )
+
+	- The callee program can make further CPIs to other programs, up to a depth of 4(ex. B->C, C->D).
+
+	- The programs can "sign" on behalf of the PDAs derived from its program ID
+
+
+	When a transaction is processed, account privileges extend from one program to another. Here's what that means:
+
+	Let's say Program A receives an instruction with:
+
+	- An account that signed the transaction
+
+	- An account that can be written to (mutable)
+
+
+	When Program A makes a CPI to Program B:
+
+	- Program B gets to use these same accounts with their original permissions
+
+	- Program B can sign with the signer account
+
+	- Program B can write to the writable account
+
+	- Program B can even pass these same permissions forward if it makes its own CPIs
+
+
+Cross Program Invocations
+
+	The invoke function handles CPIs that don't require PDA signers. The function calls the invoke_signed function with an empty signer_seeds array,
+	indicating no PDAs required for signing.
+
+	pub fn invoke(instruction: &Instruction, account_infos: &[AccountInfo]) -> ProgramResult {
+    invoke_signed(instruction, account_infos, &[])
+	}

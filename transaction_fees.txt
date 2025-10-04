@@ -1,0 +1,54 @@
+Transaction fees
+
+	Every Solana transaction requires a base fee (SOL) to compensate validators for processing the transaction. You can also pay an
+	optional prioritization fee to increase the chance that the current leader (validator) processing your transaction.
+
+	Key Points:
+
+	- The base fee for a transaction is 5000 lamports per signature on the transaction.
+
+	- The prioritization fee ( optional ) is an extra fee you pay to the validator to increase the chance that the current leader processes your transaction.
+
+	- The prioritization fee equals: (compute unit limit * compute unit price).
+
+	- The compute unit limit is the maximum compute units your transaction can use.
+
+	- The compute unit price is the price per compute unit, in micro-lamports.
+
+	- 1,000,000 micro-lamports = 1 lamports
+
+	- The transaction fee payer must be an account owned by the System Progam.
+
+
+Base Transaction fee
+
+	The base fee is cost to send a transaction. The cost is 5000 lamports per signature included in the transaction.
+
+	The base fee comes out of the transaction fee payer's account, which is the first signer on the transaction. The fee payer must be an account
+	owned by the System Program.
+
+	- 50% Burned: Half of the base fee gets burned.
+	- 50% Distribution: Half is paid to the validator that processed the transaction.
+
+Prioritization fee
+
+	The prioritization fee is an optional fee paid to increase the chance that the current leader processes your transaction.
+
+	- SIMD-0096: The validator processing the transaction receives 100% of the priority fee.
+
+
+Compute Units and Limits:
+
+	When a transaction is processed, it uses computional resources measured in compute units(CU). Each instruction deducts from the transaction's
+	compute unit budget.
+
+	- Max Limit: A transaction can use up to 1.4 million compute units.
+	- Default Limit: By default, each instruction can use up to 200,000 compute units.
+	- Custom Limit: You can request a specific compute unit limit by including a `SetComputeUnitLimit` instruction in your transaction.
+
+Compute Unit Price
+
+	The compute unit price is an optional amount, specified in micro-lamorts, that you pay for each compute unit requested.
+	This price is used to calculate the prioritization fee for your transaction.
+
+	

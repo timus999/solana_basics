@@ -1,0 +1,174 @@
+Solana account Model
+
+Key Points
+- Accounts can store up to 10MiB of data, which contains either executable program code or program state.
+
+- Accounts require a rent deposit in lamports (SOL) that's proportional to the amount of data stored, and you can fully recover it when you close the account.
+
+- Every account has a program owner. Only the program that owns an account can change its data or deduct its lamport balance. But anyone can increase the balance.
+
+-Sysvar accounts are special accounts that store network cluster state.
+
+-Program accounts store the executable code of smart contracts.
+
+-Data accounts are created by programs to store and manage program state.
+
+
+**Account
+
+Every account on Solana has a unique 32 byte address, often shown as a base58 encoded string (e.g. 14grJpemFaf88c8tiVb77W7TYg2W3ir6pfkKz3YjhhZ5).
+
+The relationship between the account and its address works like a key-value pair, where the address is the key to locate the corresponding on-chain data of the
+account. The account address acts as the "unique ID" for each entry in the "Accounts" table.
+
+
+*Account Type
+
+Accounts have a max size of 10MiB and every account on Solana shares the same base Account type.
+
+
+Every Account on Solana has the following fields.
+
+Base Account Type
+
+pub struct Account {
+    /// lamports in the account
+    pub lamports: u64,
+    /// data held in this account
+    #[cfg_attr(feature = "serde", serde(with = "serde_bytes"))]
+    pub data: Vec<u8>,
+    /// the program that owns this account. If executable, the program that loads this account.
+    pub owner: Pubkey,
+    /// this account's data contains a loaded program (and is now read-only)
+    pub executable: bool,
+    /// the epoch at which this account will next owe rent
+    pub rent_epoch: Epoch,
+}
+
+
+*Lamports Field
+	The account's balance in lamports, the smallest unit of SOL (1 SOL = 1 billion lamports).
+ 	An account's SOL balance is the amount in the lamports field converted to SOL.
+
+	Solana accounts must have a minimum lamport balance that is proportional to the amount of data stored on the account (in bytes).
+ 	This minimum balance is called "rent."
+
+	The lamport balance stored in the account can be fully recovered when the account is closed.
+
+*Data Field
+	A byte array that stores arbitrary data for an account. The data field is commonly called "account data."
+
+	For program accounts (smart contracts), this field contains either the executable program code itself or the address of another account that stores the
+	executable program code.
+
+	For non-executable accounts, this generally stores state that's meant to be read from.
+	Reading data from a Solana account involves two steps:
+
+	Fetch the account using its address (public key)
+	Deserialize the account's data field from raw bytes into the appropriate data structure, which is defined by the program that owns the account
+
+*Owner Field
+	The program ID (public key) of the program that owns this account.
+	
+	Every Solana account has a designated program as its owner. Only the program that owns an account can change the account's data or deduct its lamports balance.
+	
+	The instructions defined in a program determine how the account's data and lamports balance can be changed.
+
+
+*Executable Field
+	This field indicates if an account is an executable program.
+
+	If true, the account is an executable Solana program.
+
+	If false, the account is a data account that stores state.
+	For executable accounts, the owner field contains the program ID of a loader program. Loader programs are built-in programs responsible for loading and managing
+	executable program accounts.
+
+*Rent Epoch Field
+	The rent_epoch field is a legacy field that is no longer used.
+
+	Originally, this field tracked when an account would need to pay rent (in lamports) to maintain its data on the network. However, this rent collection mechanism
+	has since been deprecated.
+
+**Rent
+
+	To store data on chain, accounts must also keep a lamport (SOL) balance that's proportional to the amount of data stored on the account(in bytes).
+	This balance is called "rent", but it works more like a deposit because you can recover the full amount when you close an account.
+
+**Program Owner
+
+	On solana, "smart contracts" are called programs. Program Ownership is a key part of the Solana Account model. Every Account has a designated program as its
+	owner. Only the owner program can:
+
+	- change the account's data field
+
+	- Deduct lamports from the account's balance
+
+	Each program defines the structure of the data stored in an account's data field. The program's instructions determine how this data and the account's
+	lamport balance can be changed.
+
+**System program
+
+	By default, all new accounts are owned to the System Program. The System Program performs the following key functions:
+
+	- New Account Creation =  Only the System Program can create new accounts.
+
+	- Space Allocation - Sets the byte capacity for the data field of each account.
+
+	- Assign Program Ownership = Once the System Program creates an account, it can reassign the designated program owner to a different program account.
+		That's how custom programs take ownership of new accounts created by the System Program.
+
+	- Transfer Sol = Transfer lamports (SOL) from System Account to other accounts.
+
+Note that all "wallet" accounts on Solana are "System Accounts" owned by the System Program. The lamports balance in these accounts show the amount of SOL
+owned by wallet. Only System Accounts can pay the transaction fees.
+
+When SOL is sent to a new address for the first time, an account is automatically  created at that address owned by the System Program.
+
+
+**Sysvar Account
+
+	Sysvar accounts are special accounts at predefined addresses that provide access to cluster state data. These accounts update dynamically
+	with data about the network cluster.
+
+**Program Account
+
+	Deploying a Solana program creates an executable program account. The program account stores the executable code of the program.
+	Program accounts are owned by a Loader Program.
+
+	For simplicity, you can treat the program accounts as the program itself. When you invoke a program's instructions, you specify the program account's
+	address(commonly called the "Program ID").
+
+
+**Buffer Account
+
+	Loader-v3 has a special account type for temporarily staging the upload of a program during deployment or upgrades.
+
+**Program Data Account
+
+	Loader-v3 works differently from all other BPF Loader programs. The program account only contains the address of a program data account, which stores
+	the actual executable code.
+
+**Data Account
+
+	On Solana, the executable code of a program is stored in a different account than the program's state. This is like how operating systems typically have
+	separate files for programs and their data.
+
+	To maintain state, programs define instructions to create separate accounts that they own. Each of these accounts has its own unique address and
+	can store any arbitary data defined by the program.
+
+
+
+Note that only the System Program can create new accounts. Once the System Program creates an account, it can then assign ownership of the new account to another
+program.
+
+In other words, creating a data account for a custom program takes two steps:
+
+	1. Invoke the System Program to create an account, then transfer ownership to the custom program.
+
+	2. Invoke the custom program, which now owns the account, to initialize the account data as defined by the program's instruction
+
+This account creation process is often abstracted as a single step, but it's helpful to understand the underlying process.
+
+
+	

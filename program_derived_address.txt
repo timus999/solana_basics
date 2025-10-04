@@ -1,0 +1,64 @@
+Program Derived Address (PDA)
+
+Program Derived Addresses (PDAs) are a feature of Solana development that serves into two main cases:
+
+	- Deterministic Account Addresses: PDAs provide a mechanism to deterministically create an address using a combination of optional "seeds"
+		(predefined inputs) and a specific program ID.
+
+	-Enable Program Signing: The Solana runtime enables programs to "sign" for PDAs which are derived from the program's address.
+
+
+You can think of PDA's as a way to create hashmap-like structures on-chain from a predefined set of inputs (eg. strings, numbers, and other account addresses).
+
+The benefit of this approach is that it eliminates the need to keep track of an exact address. Instead, you simply need to recall the specific inputs used for its
+derivation.
+
+It's important to understand that simply deriving a Program Derived Address (PDA) doesn't automatically create an on-chain account at that address. Accounts
+with a PDA as the on-chain address must be explicitly created through the program used to derive the address. You can think of deriving a PDA as finding
+an address on a map. Just having an address doesn't mean there is anything build at that location.
+
+
+**Key Points
+
+	- PDAs are addresses derived deterministically using a combination of predefined seeds, a bump seed, and a program's ID.
+
+	- PDAs are addresses that fall off the Ed25519 curve and have no corresponding private key.
+
+	- Solana programs can sign on behalf of PDAs derived from its program ID.
+
+	- Deriving a PDA doesn't automatically create an on-chain account
+
+	- An account using a PDA as its address must be created through an instruction with a Solana program.
+
+
+**Whats a PDA
+
+	PDA are addresses that look like public keys, but have no private keys. This means it is not possible to generate a valid signature for the address.
+	However, the Solana runtime enables programs to "sign" for PDAs without needing a private key.
+
+	For context, Solana Keypairs are points on the Ed25519 curve (elliptic-curve cryptography) with a public key and corresponding private key. Public keys
+	are used as addresses (unique identifier) for on-chain accounts.
+
+
+	A PDA is a point that's intentionally derived to fall off the Ed25519 curve using a predefined set of inputs. A point that's not on the Ed25519 curve does not
+	have a valid corresponding private key and can't perform cryptographic operations (signing).
+
+	A PDA can serve as the address (unique identifier) for an on-chain account, providing a method to easily store, map, and fetch program state.
+
+
+**How to derive a PDA
+
+	The derivation of a PDA requires three inputs:
+
+	Optional seeds: Predefined inputs (eg. strings, numbers, other account addresses) for PDA derivation.
+
+	Bump seed: An extra byte appended to the optional seeds to ensure a valid PDA ( off the curve ) is generated. The bump seed starts at 255 and decrements
+	by 1 unit until a valid PDA is found.
+
+	Program ID: The address of the program from which the PDA is derived. This program can sign on the behalf of the PDA.
+
+
+*Canonical Bump
+
+	PDA derivation requires a "bump seed", an extra byte appended to the optional seeds. The derivation function iterates through bump values, starting at 255
+	and decrementing by 1, until a value produces a valid off-curve address. The first bump value that produces a valid off-curve address is the "canonical bump."
